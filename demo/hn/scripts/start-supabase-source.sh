@@ -10,6 +10,9 @@ BIN_DIR="$LOCAL_DIR/bin"
 RUN_DIR="$LOCAL_DIR/run"
 LOG_DIR="$LOCAL_DIR/log"
 SUPABASE_PROJECT_REF="${SUPABASE_PROJECT_REF:-tvnljlooazyxocdtovvy}"
+
+source "$PROJECT_DIR/scripts/lib/compose.sh"
+compose_detect || exit 1
 SUPABASE_HOST="${SUPABASE_DB_HOST:-db.${SUPABASE_PROJECT_REF}.supabase.co}"
 SUPABASE_KEYCHAIN_ACCOUNT="${SUPABASE_KEYCHAIN_ACCOUNT:-streambed-hn-demo}"
 SUPABASE_KEYCHAIN_SERVICE="${SUPABASE_KEYCHAIN_SERVICE:-streambed-supabase-db-password}"
@@ -61,8 +64,8 @@ ENCODED_PASSWORD="$(DB_PASSWORD="$DB_PASSWORD" python3 -c \
 DB_URL="postgres://postgres:${ENCODED_PASSWORD}@${SUPABASE_HOST}:5432/postgres?sslmode=require"
 
 echo "==> Starting local MinIO"
-docker compose -f "$COMPOSE_FILE" up -d minio --wait
-docker compose -f "$COMPOSE_FILE" up createbucket
+compose -f "$COMPOSE_FILE" up -d minio --wait
+compose -f "$COMPOSE_FILE" up createbucket
 
 echo "==> Building Streambed and the HN ingester"
 (
