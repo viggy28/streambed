@@ -5,16 +5,19 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 COMPOSE_FILE="$PROJECT_DIR/test/integration/docker-compose.yml"
 
+source "$SCRIPT_DIR/lib/compose.sh"
+compose_detect || exit 1
+
 cleanup() {
-  docker compose -f "$COMPOSE_FILE" down -v
+  compose -f "$COMPOSE_FILE" down -v
 }
 trap cleanup EXIT
 
 echo "==> Starting Postgres and Silo..."
-docker compose -f "$COMPOSE_FILE" up -d postgres minio --wait
+compose -f "$COMPOSE_FILE" up -d postgres minio --wait
 
 echo "==> Creating test bucket..."
-docker compose -f "$COMPOSE_FILE" up createbucket
+compose -f "$COMPOSE_FILE" up createbucket
 
 echo "==> Running integration tests..."
 cd "$PROJECT_DIR"

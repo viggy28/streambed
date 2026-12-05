@@ -3,7 +3,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DEMO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_DIR="$(cd "$DEMO_DIR/../.." && pwd)"
 RUN_DIR="$DEMO_DIR/.local/run"
+
+source "$PROJECT_DIR/scripts/lib/compose.sh"
+compose_detect || exit 1
 
 for process in hn-ingester streambed; do
   pid_file="$RUN_DIR/$process.pid"
@@ -25,4 +29,4 @@ for process in hn-ingester streambed; do
   rm -f "$pid_file"
 done
 
-docker compose -f "$DEMO_DIR/docker-compose.yml" down
+compose -f "$DEMO_DIR/docker-compose.yml" down
