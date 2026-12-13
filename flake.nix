@@ -18,6 +18,31 @@
 
       forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
+      # Take the Go release from the `go` line of go.mod, so go.mod is the one
+      # source of the Go version. Only the major and minor numbers apply:
+      # nixpkgs has one package for each minor release (for example go_1_26),
+      # always at its latest patch release.
+      goVersion =
+        let
+          found = builtins.match ".*\ngo ([0-9]+)\\.([0-9]+)[^\n]*\n.*" (builtins.readFile ./go.mod);
+        in
+        if found == null then throw "streambed flake: no `go` line found in go.mod" else found;
+      goAttr = "go_${builtins.elemAt goVersion 0}_${builtins.elemAt goVersion 1}";
+
+      streambedFor =
+        pkgs:
+        let
+          go =
+            pkgs.${goAttr} or (throw ''
+              streambed flake: go.mod requires Go ${lib.concatStringsSep "." goVersion}, but the pinned nixpkgs has no `${goAttr}` package.
+              Run `nix flake update` to get a nixpkgs revision that has this Go release.
+            '');
+        in
+        pkgs.callPackage ./nix/package.nix {
+          inherit buildInfo;
+          buildGoModule = pkgs.buildGoModule.override { inherit go; };
+        };
+
       # Build metadata for `streambed --version`.
       date = self.lastModifiedDate or "19700101000000";
       buildInfo = {
@@ -28,11 +53,11 @@
     in
     {
       overlays.default = final: _prev: {
-        streambed = final.callPackage ./nix/package.nix { inherit buildInfo; };
+        streambed = streambedFor final;
       };
 
       packages = forAllSystems (pkgs: rec {
-        streambed = pkgs.callPackage ./nix/package.nix { inherit buildInfo; };
+        streambed = streambedFor pkgs;
         default = streambed;
       });
 
