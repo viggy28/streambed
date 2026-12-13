@@ -77,3 +77,58 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now streambed
 sudo systemctl status streambed
 ```
+
+## NixOS
+
+The repository is a Nix flake. The flake supplies a `streambed` package and a
+NixOS module that runs Streambed as a native systemd service, without Docker.
+
+Add the flake as an input and import the module:
+
+```nix
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.streambed.url = "github:viggy28/streambed";
+
+  outputs = { nixpkgs, streambed, ... }: {
+    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        streambed.nixosModules.default
+        {
+          services.streambed = {
+            enable = true;
+            # Each attribute becomes a STREAMBED_* environment variable.
+            settings = {
+              S3_BUCKET = "analytics";
+              S3_PREFIX = "streambed";
+              S3_REGION = "us-east-1";
+              QUERY_ADDR = ":5433";
+            };
+            # Secrets: STREAMBED_SOURCE_URL, AWS_ACCESS_KEY_ID and
+            # AWS_SECRET_ACCESS_KEY. systemd reads this file at service
+            # start, so the secrets do not go into the Nix store.
+            environmentFile = "/run/secrets/streambed.env";
+            openFirewallPorts = [ 5433 ];
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
+The service runs as the `streambed` user and keeps the SQLite state and the
+default DuckLake catalog in `/var/lib/streambed`. Set
+`services.streambed.command = "query"` to run only the query server.
+
+The query server downloads DuckDB extensions on first start, so the host needs
+outbound HTTPS access when `QUERY_ADDR` is set.
+
+To run the binary without installing it, or to get a development shell with
+the same Go toolchain that the package uses:
+
+```bash
+nix run github:viggy28/streambed -- --help
+nix develop
+```
