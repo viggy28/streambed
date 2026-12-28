@@ -116,6 +116,13 @@ Streambed's guarantees hold only when these preconditions are met.
 - **S5. Monotonic reads.** Once a reader has observed a state of a table, it
   MUST NOT later observe an older state of that table.
 
+**Delivery semantics.** The source delivers changes at least once: after a
+restart, the slot replays everything after `confirmed_flush_lsn`, which can
+include changes already committed to the lake (S1 allows the lake to be ahead
+of the slot). Streambed skips a replayed change if its position is at or
+before the table's `last_flush_lsn`, so each change takes effect at most once
+(S4).
+
 ### 4.2 Liveness
 
 - **L1.** While the lake is writable, the slot eventually advances.
