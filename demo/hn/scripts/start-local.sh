@@ -104,10 +104,14 @@ if ! compose -f "$COMPOSE_FILE" exec -T postgres \
   exit 1
 fi
 
-echo "==> Starting the HN ingester"
-nohup "$BIN_DIR/hn-ingester" >"$LOG_DIR/hn-ingester.log" 2>&1 &
-INGESTER_PID=$!
-echo "$INGESTER_PID" >"$RUN_DIR/hn-ingester.pid"
+if [[ "${HN_INGEST:-1}" == "0" ]]; then
+  echo "==> Skipping the HN ingester (HN_INGEST=0); insert rows yourself with psql"
+else
+  echo "==> Starting the HN ingester"
+  nohup "$BIN_DIR/hn-ingester" >"$LOG_DIR/hn-ingester.log" 2>&1 &
+  INGESTER_PID=$!
+  echo "$INGESTER_PID" >"$RUN_DIR/hn-ingester.pid"
+fi
 STARTUP_COMPLETE=true
 
 cat <<EOF
