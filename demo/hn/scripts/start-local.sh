@@ -13,6 +13,9 @@ STREAMBED_PID=""
 INGESTER_PID=""
 STARTUP_COMPLETE=false
 
+source "$PROJECT_DIR/scripts/lib/compose.sh"
+compose_detect || exit 1
+
 cleanup_on_exit() {
   status=$?
   trap - EXIT
@@ -45,8 +48,8 @@ done
 printf '%s\n' 'hn-demo' >"$LOCAL_DIR/s3-prefix"
 
 echo "==> Starting Postgres and MinIO"
-docker compose -f "$COMPOSE_FILE" up -d postgres minio --wait
-docker compose -f "$COMPOSE_FILE" up createbucket
+compose -f "$COMPOSE_FILE" up -d postgres minio --wait
+compose -f "$COMPOSE_FILE" up createbucket
 
 echo "==> Building Streambed and the HN ingester"
 (
@@ -80,7 +83,7 @@ STREAMBED_PID=$!
 echo "$STREAMBED_PID" >"$RUN_DIR/streambed.pid"
 
 for _ in $(seq 1 30); do
-  if docker compose -f "$COMPOSE_FILE" exec -T postgres \
+  if compose -f "$COMPOSE_FILE" exec -T postgres \
       psql -U postgres -d hn -tAc \
       "SELECT 1 FROM pg_replication_slots WHERE slot_name='streambed_hn_demo'" \
       | grep -q 1; then
@@ -93,7 +96,7 @@ for _ in $(seq 1 30); do
   fi
   sleep 1
 done
-if ! docker compose -f "$COMPOSE_FILE" exec -T postgres \
+if ! compose -f "$COMPOSE_FILE" exec -T postgres \
     psql -U postgres -d hn -tAc \
     "SELECT 1 FROM pg_replication_slots WHERE slot_name='streambed_hn_demo'" \
     | grep -q 1; then
