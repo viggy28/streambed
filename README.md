@@ -24,12 +24,15 @@ No ETL. No Spark. Just Postgres + S3.
 
 ### Docker image (recommended)
 
-Streambed publishes a Linux `amd64` image to [Docker Hub](https://hub.docker.com/r/vira28/streambed).
+New releases publish Linux `amd64` and `arm64` images to [Docker Hub](https://hub.docker.com/r/vira28/streambed) under the same tag. Docker picks the image for your machine.
 Use a version tag in production; `latest` tracks the newest stable release.
 
 ```bash
-docker run --rm --platform linux/amd64 vira28/streambed:latest --version
+docker run --rm vira28/streambed:latest --version
 ```
+
+`v0.1.0` is `amd64`-only. If `latest` still points to that release, add
+`--platform linux/amd64` on ARM hosts with x86 emulation.
 
 ### GitHub Release binary (Docker-free)
 
@@ -54,8 +57,8 @@ STREAMBED_IMAGE=vira28/streambed:latest \
 psql -h localhost -p 5433 -U postgres -d postgres
 ```
 
-On ARM hosts with Docker x86 emulation (such as Apple Silicon with Docker
-Desktop), also set `STREAMBED_PLATFORM=linux/amd64` for the Compose command.
+On ARM hosts, set `STREAMBED_PLATFORM=linux/amd64` only when using the
+`amd64`-only `v0.1.0` image with x86 emulation.
 
 To build the image from your checkout instead, run
 `docker compose --profile streambed up --build -d` without setting `STREAMBED_IMAGE`.

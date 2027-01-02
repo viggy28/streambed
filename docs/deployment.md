@@ -1,8 +1,9 @@
 # Deploy Streambed
 
 The Docker image is the recommended deployment artifact. Pin a version tag in
-production; `latest` follows the newest stable release. Images currently target
-Linux `amd64`.
+production; `latest` follows the newest stable release. New images support
+Linux `amd64` and `arm64` under the same tag. The original `v0.1.0` release
+is `amd64`-only.
 
 ## Configuration
 
