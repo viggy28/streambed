@@ -51,7 +51,8 @@ services:
 
   streambed:
     profiles: ["streambed"]
-    image: streambed:dev
+    image: ${STREAMBED_IMAGE:-streambed:dev}
+    platform: ${STREAMBED_PLATFORM:-}
     build:
       context: .
     depends_on:

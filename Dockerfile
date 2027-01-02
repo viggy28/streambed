@@ -24,7 +24,9 @@ RUN apt-get update \
     && useradd --system --create-home --uid 10001 streambed \
     && install -d -o streambed -g streambed /var/lib/streambed
 
+# Use a prefix without a trailing slash for S3-compatible stores.
 ENV HOME=/home/streambed \
+    STREAMBED_S3_PREFIX=streambed \
     STREAMBED_STATE_PATH=/var/lib/streambed/state.db \
     STREAMBED_DUCKLAKE_CATALOG=/var/lib/streambed/ducklake-catalog.duckdb
 
