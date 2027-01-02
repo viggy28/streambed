@@ -27,8 +27,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  container-image:
-    runs-on: ubuntu-latest
+  container-build:
+    name: Build container (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
@@ -40,11 +48,6 @@ jobs:
         run: |
           commit_date="$(git show -s --format=%cI "$GITHUB_SHA")"
           echo "date=$commit_date" >> "$GITHUB_OUTPUT"
-
-      - name: Enable ARM64 builds on the x86 runner
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
 
       - uses: docker/setup-buildx-action@v3
 
@@ -74,17 +77,75 @@ jobs:
             type=ref,event=tag
             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
 
-      - name: Build and publish image
+      # Release tags cannot reuse caches exported by other release tags.
+      - name: Build and push image by digest
+        id: image
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          platforms: linux/${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ github.ref_name }}
             COMMIT=${{ github.sha }}
             DATE=${{ steps.build.outputs.date }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          outputs: type=image,"name=ghcr.io/${{ github.repository }}${{ github.repository == 'viggy28/streambed' && ',docker.io/vira28/streambed' || '' }}",push-by-digest=true,name-canonical=true,push=true
+
+      - name: Record image digest and release tags
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          test -n "$IMAGE_DIGEST"
+          test -n "$IMAGE_TAGS"
+          mkdir -p "$RUNNER_TEMP/image-metadata"
+          printf '%s\n' "$IMAGE_DIGEST" > "$RUNNER_TEMP/image-metadata/digest"
+          printf '%s\n' "$IMAGE_TAGS" > "$RUNNER_TEMP/image-metadata/tags"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-metadata-${{ matrix.arch }}
+          path: ${{ runner.temp }}/image-metadata/
+          if-no-files-found: error
+          retention-days: 1
+
+  container-image:
+    needs: container-build
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-metadata-*
+          path: ${{ runner.temp }}/image-metadata
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: github.repository == 'viggy28/streambed'
+        uses: docker/login-action@v3
+        with:
+          registry: docker.io
+          username: ${{ vars.DOCKERHUB_USERNAME || 'vira28' }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Publish multi-platform tags
+        shell: bash
+        working-directory: ${{ runner.temp }}/image-metadata
+        run: |
+          amd64=$(< image-metadata-amd64/digest)
+          arm64=$(< image-metadata-arm64/digest)
+          test -n "$amd64"
+          test -n "$arm64"
+          while IFS= read -r tag; do
+            image=${tag%:*}
+            docker buildx imagetools create --tag "$tag" "$image@$amd64" "$image@$arm64"
+          done < image-metadata-amd64/tags
