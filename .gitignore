@@ -16,3 +16,7 @@ demo/hn/cloudflare/playwright-report/
 site/public/
 site/resources/_gen/
 site/.hugo_build.lock
+
+# Nix
+/result
+/result-*
