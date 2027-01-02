@@ -24,12 +24,11 @@ No ETL. No Spark. Just Postgres + S3.
 
 ### Docker image (recommended)
 
-Streambed publishes a Linux `amd64` image to the GitHub Container Registry.
+Streambed publishes a Linux `amd64` image to [Docker Hub](https://hub.docker.com/r/vira28/streambed).
 Use a version tag in production; `latest` tracks the newest stable release.
 
 ```bash
-docker pull ghcr.io/viggy28/streambed:latest
-docker run --rm ghcr.io/viggy28/streambed:latest --version
+docker run --rm --platform linux/amd64 vira28/streambed:latest --version
 ```
 
 ### GitHub Release binary (Docker-free)
@@ -44,23 +43,32 @@ see [Development](#development).
 
 ## Quick Start
 
-```bash
-# Build Streambed and start it with Postgres + MinIO
-# The streambed profile exposes the query server on localhost:5433.
-docker compose --profile streambed up --build -d
+From the repository root, start Streambed with Postgres and MinIO. Docker
+downloads the release image; no Go installation or local build is needed.
 
-# Query your Postgres tables via Iceberg
+```bash
+STREAMBED_IMAGE=vira28/streambed:latest \
+  docker compose --profile streambed up --no-build -d
+
+# Connect to the Streambed query server
 psql -h localhost -p 5433 -U postgres -d postgres
 ```
+
+On ARM hosts with Docker x86 emulation (such as Apple Silicon with Docker
+Desktop), also set `STREAMBED_PLATFORM=linux/amd64` for the Compose command.
+
+To build the image from your checkout instead, run
+`docker compose --profile streambed up --build -d` without setting `STREAMBED_IMAGE`.
 
 The container runs as a non-root user and stores its SQLite state and default
 DuckLake catalog in the `streambed-state` volume. Stop the stack with
 `docker compose --profile streambed down`; add `--volumes` to also remove that
 state.
 
-Run `docker compose run --rm streambed sync --help` for all configuration
-options. All flags support environment variables with the `STREAMBED_` prefix
-(e.g. `STREAMBED_SOURCE_URL`). UPDATE/DELETE use copy-on-write by default; opt
+Replace `--version` with `sync --help` in the Docker command above to see all
+configuration options. All flags support environment variables with the
+`STREAMBED_` prefix (e.g. `STREAMBED_SOURCE_URL`). UPDATE/DELETE use copy-on-write
+by default; opt
 into Iceberg v2 equality deletes with `--mutation-mode=mor` (or
 `STREAMBED_MUTATION_MODE=mor`) after verifying reader compatibility. Once a
 table has active equality deletes, Streambed fails startup in COW mode;

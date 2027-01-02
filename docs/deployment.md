@@ -35,7 +35,7 @@ docker run -d \
   --env-file /etc/streambed/streambed.env \
   --volume streambed-state:/var/lib/streambed \
   --publish 5433:5433 \
-  ghcr.io/viggy28/streambed:v0.3.0 sync
+  vira28/streambed:v0.3.0 sync
 ```
 
 Replace `v0.3.0` with the release being deployed. When using a host directory
@@ -60,7 +60,7 @@ ExecStart=/usr/bin/docker run --rm --name streambed \
   --env-file /etc/streambed/streambed.env \
   --volume streambed-state:/var/lib/streambed \
   --publish 5433:5433 \
-  ghcr.io/viggy28/streambed:v0.3.0 sync
+  vira28/streambed:v0.3.0 sync
 ExecStop=/usr/bin/docker stop --time 30 streambed
 Restart=always
 RestartSec=5
